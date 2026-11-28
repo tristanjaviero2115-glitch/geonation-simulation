@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoNation Simulation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101426;color:#edf1ff;font:15px system-ui}
+header{padding:14px;background:#171e35}
+h1{font-size:20px;margin:0}
+main{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;padding:12px}
+.panel{background:#171e35;border:1px solid #303956;border-radius:12px;padding:12px}
+#map{height:55vh;min-height:320px;border-radius:9px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
+.stat{background:#222c49;padding:8px;border-radius:8px;text-align:center}
+.stat b{display:block;font-size:18px}
+select,textarea,button{width:100%;padding:10px;border-radius:8px;border:1px solid #435075;background:#10182e;color:white;font:inherit;margin:5px 0}
+textarea{min-height:85px}
+button{background:#526de5;border:0;font-weight:bold}
+.secondary{background:#35415f}
+.item{padding:8px 0;border-bottom:1px solid #303956}
+.muted{color:#aeb9d8;font-size:13px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>GeoNation Simulation</h1>
+<div class="muted">Simulasi negara • 1 hari per giliran</div>
+</header>
+<main>
+<section class="panel">
+<div id="map"></div>
+<div class="stats">
+<div class="stat">Hari<b id="day">1</b></div>
+<div class="stat">Ekonomi<b id="economy">50</b></div>
+<div class="stat">Stabilitas<b id="stability">70</b></div>
+<div class="stat">Pengaruh<b id="influence">20</b></div>
+</div>
+</section>
+<aside class="panel">
+<h2>Negara yang dimainkan</h2>
+<select id="country">
+<option>Indonesia</option><option>Malaysia</option>
+<option>Singapura</option><option>Jepang</option>
+<option>Amerika Serikat</option><option>Britania Raya</option>
+<option>Prancis</option><option>Jerman</option>
+<option>Brasil</option><option>India</option>
+<option>Tiongkok</option><option>Australia</option>
+</select>
+<h2>Perintah negara</h2>
+<textarea id="command" placeholder="Tulis kebijakan atau keputusan negara..."></textarea>
+<button id="run">Jalankan perintah</button>
+<button class="secondary" id="end">Akhiri hari</button>
+<button class="secondary" id="export">Ekspor save</button>
+<p class="muted" id="status">Mode demo lokal aktif.</p>
+<h2>Koran Dunia</h2>
+<div id="news"><div class="item">Hari 1: Dunia menunggu keputusan pertamamu.</div></div>
+<h2>Aktivitas dunia</h2>
+<div id="world"><div class="item">Negara-negara lain menjalankan agenda masing-masing.</div></div>
+</aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let state={day:1,country:"Indonesia",economy:50,stability:70,influence:20,news:["Hari 1: Dunia menunggu keputusan pertamamu."],world:["Negara-negara lain menjalankan agenda masing-masing."],commandLog:[]};
+const map=L.map('map').setView([15,10],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'OpenStreetMap'}).addTo(map);
+let marker=L.marker([-2.5,118]).addTo(map).bindPopup("Indonesia");
+const places={"Indonesia":[-2.5,118],"Malaysia":[4,102],"Singapura":[1.35,103.8],"Jepang":[36,138],"Amerika Serikat":[39,-98],"Britania Raya":[55,-3],"Prancis":[46,2],"Jerman":[51,10],"Brasil":[-10,-52],"India":[22,79],"Tiongkok":[35,103],"Australia":[-25,133]};
+function render(){
+$('day').textContent=state.day;
+$('economy').textContent=state.economy;
+$('stability').textContent=state.stability;
+$('influence').textContent=state.influence;
+$('news').innerHTML=state.news.slice().reverse().map(x=>'<div class="item">'+safe(x)+'</div>').join('');
+$('world').innerHTML=state.world.slice().reverse().map(x=>'<div class="item">'+safe(x)+'</div>').join('');
+}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function clamp(n){return Math.max(0,Math.min(100,Number(n)||0));}
+$('country').onchange=()=>{
+state.country=$('country').value;
+let p=places[state.country]||[0,0];
+map.setView(p,4);
+marker.setLatLng(p).bindPopup(state.country).openPopup();
+};
+$('run').onclick=()=>{
+let cmd=$('command').value.trim();
+if(!cmd)return;
+state.commandLog.push({day:state.day,country:state.country,command:cmd});
+state.economy=clamp(state.economy+2);
+state.influence=clamp(state.influence+1);
+state.news.push('Hari '+state.day+': '+state.country+' mengumumkan kebijakan: '+cmd);
+$('status').textContent='Perintah dicatat dalam mode demo. AI belum terhubung.';
+$('command').value='';
+render();
+};
+$('end').onclick=()=>{
+state.day++;
+state.news.push('Hari '+state.day+': Koran dunia memperbarui laporan simulasi.');
+state.world.push('Hari '+state.day+': Negara-negara lain melanjutkan kegiatan ekonomi dan diplomasi.');
+render();
+};
+$('export').onclick=()=>{
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
+a.download='geonation-save.json';
+a.click();
+URL.revokeObjectURL(a.href);
+};
+render();
+</script>
+</body>
+</html>
